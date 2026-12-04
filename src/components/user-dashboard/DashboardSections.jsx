@@ -2570,7 +2570,7 @@ function LoansPage({ loans, stats, loanEligibility, accessToken, onRefresh, sear
   const unfundedGuarantee = Math.max(0, Math.round((externalGuaranteeNeeded - selectedGuaranteeTotal) * 100) / 100);
   const overAllocatedGuarantee = Math.max(0, Math.round((selectedGuaranteeTotal - externalGuaranteeNeeded) * 100) / 100);
   const guaranteeAmountsValid = Math.abs(selectedGuaranteeTotal - externalGuaranteeNeeded) < 0.01
-    && selectedGuarantors.every((item) => Number(item.guaranteeAmount || 0) > 0 && Number(item.guaranteeAmount) <= Number(item.availableGuaranteeCapacity || 0));
+    && selectedGuarantors.every((item) => Number(item.guaranteeAmount || 0) > 0);
 
   useEffect(() => {
     if (!requiresGuarantors || guarantorQuery.trim().length < 2) {
@@ -2602,9 +2602,7 @@ function LoansPage({ loans, stats, loanEligibility, accessToken, onRefresh, sear
     setSelectedGuarantors((prev) => {
       if (prev.some((item) => item.memberId === id)) return prev.filter((item) => item.memberId !== id);
       if (prev.length >= 5) return prev;
-      const alreadyAllocated = prev.reduce((sum, item) => sum + Number(item.guaranteeAmount || 0), 0);
-      const amount = Math.min(Number(member.availableGuaranteeCapacity || 0), Math.max(0, externalGuaranteeNeeded - alreadyAllocated));
-      return [...prev, { ...member, guaranteeAmount: String(amount) }];
+      return [...prev, { ...member, guaranteeAmount: "" }];
     });
   }
 
@@ -2617,7 +2615,7 @@ function LoansPage({ loans, stats, loanEligibility, accessToken, onRefresh, sear
     if (requestedAmount > selectedProduct.max) { setMessage({ type: "error", text: `${selectedProduct.name} is limited to ${formatCurrency(selectedProduct.max)}.` }); return; }
     if (!canSubmitLoanRequest) { setMessage({ type: "error", text: "Verify your payout destination with the OTP sent to your registered mobile number before submitting your loan request." }); return; }
     if (selectedProduct.requiresFullShareCapital && stats.shareCapitalRemaining > 0) { setMessage({ type: "error", text: "Minimum share capital must be fully paid." }); return; }
-    if (requiresGuarantors && selectedGuarantors.length < 1) { setMessage({ type: "error", text: "Select at least one guarantor, or use self-guarantee if your savings cover the loan." }); return; }
+    if (requiresGuarantors && selectedGuarantors.length < 1) { setMessage({ type: "error", text: "Select at least one guarantor, or use self-guarantee if your eligible funds cover the loan." }); return; }
     if (requiresGuarantors && !guaranteeAmountsValid) {
       const feedback = overAllocatedGuarantee > 0
         ? `Reduce guarantor amounts by ${formatCurrency(overAllocatedGuarantee)}.`
@@ -2821,7 +2819,7 @@ function LoansPage({ loans, stats, loanEligibility, accessToken, onRefresh, sear
             {requiresGuarantors ? (
               <div className="rounded-lg border border-sky-200 bg-sky-50 p-4">
                 <div className="mb-3 flex items-center gap-2"><UsersRound size={16} className="text-sky-700" /><span className="text-sm font-semibold text-sky-900">Guarantor management</span><span className="rounded-full bg-sky-200 px-2 py-0.5 text-xs font-semibold text-sky-700">{selectedGuarantors.length} selected</span></div>
-                <p className="mb-3 text-xs text-sky-700">Search active qualified members, add more than one guarantor, and assign each a specific amount. They may confirm a lower amount after reviewing the request.</p>
+                <p className="mb-3 text-xs text-sky-700">Search and add multiple qualified members, then assign each a specific amount. You can add another guarantor before the full amount is allocated. They may confirm a lower amount after reviewing the request.</p>
                 <div className="relative mb-3">
                   <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-400" />
                   <input value={guarantorQuery} onChange={(e) => setGuarantorQuery(e.target.value)} className="w-full rounded-lg border border-sky-200 bg-white py-3 pl-9 pr-3 text-sm" placeholder="Search member name or number" />
@@ -2831,13 +2829,13 @@ function LoansPage({ loans, stats, loanEligibility, accessToken, onRefresh, sear
                   {!guarantorLoading && guarantorQuery.trim().length >= 2 && guarantorResults.length === 0 ? (<p className="text-xs text-slate-500">No qualified members found.</p>) : null}
                   {guarantorResults.map((member) => {
                     const isSelected = selectedGuarantors.some((item) => item.memberId === member.memberId);
-                    return (<div key={member.memberId} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 transition ${isSelected ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white"}`}><div><p className="text-sm font-semibold text-slate-800">{member.name}</p><p className="text-xs text-slate-500">{member.memberNumber}</p><span className={`mt-1 inline-block text-xs font-semibold ${member.isEligibleToGuarantee ? "text-emerald-700" : "text-rose-700"}`}>{member.status}</span><p className="mt-1 text-xs text-slate-500">Available guarantee capacity: {formatCurrency(member.availableGuaranteeCapacity)}</p></div><button type="button" disabled={!member.isEligibleToGuarantee || (!isSelected && selectedGuarantors.length >= 5)} onClick={() => toggleGuarantor(member)} className={`min-h-9 rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${isSelected ? "bg-rose-50 text-rose-700" : "bg-emerald-700 text-white"}`}>{isSelected ? "Remove" : member.isEligibleToGuarantee ? "Add guarantor" : "Unavailable"}</button></div>);
+                    return (<div key={member.memberId} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 transition ${isSelected ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white"}`}><div><p className="text-sm font-semibold text-slate-800">{member.name}</p><p className="text-xs text-slate-500">{member.memberNumber}</p><span className={`mt-1 inline-block text-xs font-semibold ${member.isEligibleToGuarantee ? "text-emerald-700" : "text-rose-700"}`}>{member.status}</span></div><button type="button" disabled={!member.isEligibleToGuarantee || (!isSelected && selectedGuarantors.length >= 5)} onClick={() => toggleGuarantor(member)} className={`min-h-9 rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${isSelected ? "bg-rose-50 text-rose-700" : "bg-emerald-700 text-white"}`}>{isSelected ? "Remove" : member.isEligibleToGuarantee ? "Add guarantor" : "Unavailable"}</button></div>);
                   })}
                 </div>
                 {selectedGuarantors.length > 0 ? <div className="mt-3 space-y-2">
                   {selectedGuarantors.map((member) => {
                     const otherAmount = selectedGuarantors.filter((item) => item.memberId !== member.memberId).reduce((sum, item) => sum + Number(item.guaranteeAmount || 0), 0);
-                    const maxAmount = Math.min(Number(member.availableGuaranteeCapacity || 0), Math.max(0, externalGuaranteeNeeded - otherAmount));
+                    const maxAmount = Math.max(0, externalGuaranteeNeeded - otherAmount);
                     return <div key={member.memberId} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_180px_auto] sm:items-center">
                       <div><p className="text-sm font-semibold text-slate-800">{member.name}</p><p className="text-xs text-slate-500">Member {member.memberNumber} · Max {formatCurrency(maxAmount)}</p></div>
                       <label className="text-xs font-semibold text-slate-600">Guarantee amount
