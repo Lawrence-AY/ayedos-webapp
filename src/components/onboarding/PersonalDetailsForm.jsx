@@ -189,11 +189,11 @@ export const PersonalDetailsForm = ({
               <Input
                 id="nationalId"
                 value={nationalId}
-                onChange={(e) => onChange('nationalId', e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => onChange('nationalId', e.target.value.replace(/\D/g, '').slice(0, 30))}
                 placeholder="e.g., 41345678"
                 disabled={isLoading}
                 minLength={7}
-                maxLength={8}
+                maxLength={11}
                 inputMode="numeric"
                 pattern="\d*"
                 required

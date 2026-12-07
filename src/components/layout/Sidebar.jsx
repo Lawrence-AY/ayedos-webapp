@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Bell,
+  CalendarDays,
   BriefcaseBusiness,
   FileText,
   FileSpreadsheet,
@@ -50,6 +51,7 @@ const memberNavItems = [
 
 const adminNavItems = [
   { label: "Dashboard Overview", suffix: "", exact: true, icon: LayoutDashboard },
+  { label: "User Management", suffix: "users", icon: UsersRound },
   { label: "Member Management", suffix: "members", icon: UsersRound },
   { label: "Loan Management", suffix: "loans", icon: FileText },
   { label: "Transactions", suffix: "transactions", icon: ReceiptText },
@@ -76,9 +78,20 @@ const financeNavItems = [
 
 ];
 
+const secretaryNavItems = [
+  { label: "Dashboard Overview", suffix: "", exact: true, icon: LayoutDashboard },
+  { label: "Member Registry", suffix: "members", icon: UsersRound },
+  { label: "Meetings & AGMs", suffix: "meetings", icon: CalendarDays },
+  { label: "Notices & Correspondence", suffix: "notifications", icon: Bell },
+  { label: "Document Repository", suffix: "documents", icon: FileText },
+
+];
+
 const navItems = {
   ADMIN: adminNavItems,
+  SUPERADMIN: adminNavItems,
   FINANCE: financeNavItems,
+  SECRETARY: secretaryNavItems,
   MEMBER: memberNavItems,
 };
 
@@ -129,7 +142,7 @@ export default function Sidebar({ open = false, onClose, collapsed = false, onCl
   const navigate = useNavigate();
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const role = String(user?.role || "MEMBER").toUpperCase();
-  const items = navItems[role] || navItems.MEMBER;
+  const items = (navItems[role] || navItems.MEMBER).filter((item) => item.suffix !== "users" || role === "SUPERADMIN");
 
   async function handleLogout() {
     await logout();

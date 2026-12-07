@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { getDashboardPath } from "../../utils/dashboardRoutes.js";
 import SecuritySection from "../user-dashboard/SecuritySection.jsx";
 import { getAuthSessions } from "../../services/authService.js";
 import { getBlockedIdentityAttempts, unblockIdentityAttempt } from "../../features/admin/adminService.js";
@@ -15,6 +17,7 @@ function normalizeSession(session) {
 }
 
 export default function StaffSecurityPage({ user, accessToken }) {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
   const [blockedAttempts, setBlockedAttempts] = useState([]);
   const [blockedError, setBlockedError] = useState("");
@@ -75,6 +78,10 @@ export default function StaffSecurityPage({ user, accessToken }) {
         onRefresh={() => {
           loadSessions();
           loadBlockedAttempts();
+        }}
+        onPasswordChanged={() => {
+          navigate(getDashboardPath(user?.role), { replace: true });
+          window.location.reload();
         }}
       />
       {isAdmin && (
