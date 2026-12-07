@@ -90,6 +90,8 @@ import { findMemberByNumber } from "../../features/search/searchService.js";
 import {
   changePassword,
   revokeAuthSession,
+  verifyAndSaveNationalId,
+  updateCurrentUserProfile,
 } from "../../services/authService.js";
 import { uploadProfilePhoto } from "../../lib/supabaseStorage.js";
 import { toast } from "sonner";
@@ -1885,6 +1887,7 @@ function SecuritySection({
   const [setupForm, setSetupForm] = useState({
     email: "",
     phone: "",
+    nationalId: "",
     newPassword: "",
     confirmPassword: "",
   });
@@ -1900,8 +1903,9 @@ function SecuritySection({
   useEffect(() => {
     if (!requiresFirstLoginSetup) return;
     setSetupForm({
-      email: "",
-      phone: "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+      nationalId: user?.nationalId || "",
       newPassword: "",
       confirmPassword: "",
     });
@@ -1923,6 +1927,8 @@ function SecuritySection({
 
   const setupEmailValid = /^\S+@\S+\.\S+$/.test(setupForm.email.trim());
   const setupPhoneValid = setupForm.phone.trim().length >= 7;
+  const setupNationalIdRequired = !String(user?.nationalId || '').trim();
+  const setupNationalIdValid = !setupNationalIdRequired || /^\d{6,30}$/.test(setupForm.nationalId.trim());
   const setupPasswordRules = [
     { label: "At least 8 characters", met: setupForm.newPassword.length >= 8 },
     { label: "At least one uppercase letter (A-Z)", met: /[A-Z]/.test(setupForm.newPassword) },
@@ -1933,29 +1939,33 @@ function SecuritySection({
   const setupPasswordStrong = setupPasswordRules.every((rule) => rule.met);
   const setupPasswordValid = setupPasswordStrong && setupForm.newPassword !== "12345678";
   const setupPasswordsMatch = setupForm.newPassword.length > 0 && setupForm.newPassword === setupForm.confirmPassword;
-  const setupCanSubmit = setupEmailValid && setupPhoneValid && setupPasswordValid && setupPasswordsMatch && !savingSecurity;
+  const setupCanSubmit = setupEmailValid && setupPhoneValid && setupNationalIdValid && setupPasswordValid && setupPasswordsMatch && !savingSecurity;
 
   async function handleFirstLoginSetupSubmit(event) {
     event.preventDefault();
     setMessage(null);
-    if (!setupEmailValid || !setupPhoneValid || !setupPasswordValid || !setupPasswordsMatch) {
+    if (!setupEmailValid || !setupPhoneValid || !setupNationalIdValid || !setupPasswordValid || !setupPasswordsMatch) {
       setMessage({
         type: "error",
-        text: "Enter a valid email address, mobile phone number, strong new password, and matching confirmation.",
+        text: "Enter valid contact details, verify the National ID if required, and choose a strong matching password.",
       });
       return;
     }
 
     setSavingSecurity(true);
     try {
-      const updatedProfile = await updateMemberProfile(
+      let updatedProfile = await updateCurrentUserProfile(
         {
           email: setupForm.email.trim().toLowerCase(),
           phone: setupForm.phone.trim(),
           currentPassword: "12345678",
         },
+        user.id,
         accessToken,
       );
+      if (setupNationalIdRequired) {
+        updatedProfile = await verifyAndSaveNationalId(setupForm.nationalId.trim(), accessToken);
+      }
       const response = await changePassword(
         {
           currentPassword: "12345678",
@@ -2122,6 +2132,23 @@ function SecuritySection({
               onChange={updateSetupForm}
               autoComplete="off"
             />
+            {setupNationalIdRequired ? (
+              <Field
+                label="National ID"
+                name="nationalId"
+                type="text"
+                value={setupForm.nationalId}
+                onChange={(event) => updateSetupForm({ target: { name: "nationalId", value: event.target.value.replace(/\D/g, "").slice(0, 30) } })}
+                inputMode="numeric"
+                autoComplete="off"
+                error={setupForm.nationalId && !setupNationalIdValid ? "Enter 6 to 30 digits." : ""}
+                helper="This will be verified with IPRS and linked to your account before setup is completed."
+              />
+            ) : (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                National ID already linked: <strong>{user.nationalId}</strong>
+              </div>
+            )}
             <Field
               label="New Password"
               name="newPassword"

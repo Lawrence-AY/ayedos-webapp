@@ -14,6 +14,7 @@ import Onboarding from './pages/Onboarding.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
 import FinanceDashboard from './pages/FinanceDashboard.jsx'
 import UserDashboard from './pages/UserDashboard.jsx'
+import SecretaryDashboard from './pages/SecretaryDashboard.jsx'
 import GuarantorRequest from './pages/GuarantorRequest.jsx'
 import DashboardRedirect from './routes/DashboardRedirect.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
@@ -64,7 +65,7 @@ export default function App() {
                 path="/dashboard/admin/*"
                 element={
                   <ProtectedRoute
-                    allowedRoles={['ADMIN']}
+                    allowedRoles={['ADMIN', 'SUPERADMIN']}
                     element={<AdminDashboard />}
                   />
                 }
@@ -77,6 +78,10 @@ export default function App() {
                     element={<FinanceDashboard />}
                   />
                 }
+              />
+              <Route
+                path="/dashboard/secretary/*"
+                element={<ProtectedRoute allowedRoles={['SECRETARY']} element={<SecretaryDashboard />} />}
               />
               <Route
                 path="/dashboard/user/*"
