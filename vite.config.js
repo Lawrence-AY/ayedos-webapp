@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const backendTarget = process.env.VITE_BACKEND_URL || 'http://127.0.0.1:3001'
+const backendTarget = process.env.VITE_BACKEND_URL || 'http://127.0.0.1:3000'
 
 // https://vite.dev/config/
 export default defineConfig({
