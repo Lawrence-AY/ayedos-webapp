@@ -5,10 +5,12 @@ export function normalizeDashboardRole(role) {
 export function getDashboardPath(role, suffix = "") {
   const normalizedRole = normalizeDashboardRole(role);
   const base =
-    normalizedRole === "ADMIN"
+    ["ADMIN", "SUPERADMIN"].includes(normalizedRole)
       ? "/dashboard/admin"
       : normalizedRole === "FINANCE"
         ? "/dashboard/finance"
+        : normalizedRole === "SECRETARY"
+          ? "/dashboard/secretary"
         : "/dashboard/user";
 
   if (!suffix) return base;

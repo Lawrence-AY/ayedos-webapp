@@ -48,6 +48,7 @@ import TopNavbar from "../components/layout/TopNavbar.jsx";
 import StaffGlobalSearchResults from "../components/staff-dashboard/StaffGlobalSearchResults.jsx";
 import StaffSecurityPage from "../components/staff-dashboard/StaffSecurityPage.jsx";
 import SupportPage from "../components/user-dashboard/SupportPage.jsx";
+import NationalIdVerificationCard from "../components/staff-dashboard/NationalIdVerificationCard.jsx";
 import MemberFinancialProfile from "../components/staff-dashboard/MemberFinancialProfile.jsx";
 import OptOutRequestsPage from "../components/staff-dashboard/OptOutRequestsPage.jsx";
 import SentNotificationsPanel from "../components/staff-dashboard/SentNotificationsPanel.jsx";
@@ -4009,6 +4010,7 @@ function FinancierProfileSettings({ user, stats, accessToken }) {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <NationalIdVerificationCard user={user} accessToken={accessToken} />
       <SectionHeader eyebrow="Profile Settings" title="Manage your profile" />
       {message && (
         <div

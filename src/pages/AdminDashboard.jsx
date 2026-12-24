@@ -6,6 +6,8 @@ import {
   Bell,
   BriefcaseBusiness,
   Camera,
+  Eye,
+  EyeOff,
   CheckCircle2,
   Clock3,
   CreditCard,
@@ -53,6 +55,8 @@ import {
   updateAdminProfile,
   previewMemberCsvImport,
   commitMemberCsvImport,
+  createStaffUser,
+  verifyStaffNationalId,
 } from "../features/admin/adminService.js";
 import {
   getAllTransactions,
@@ -87,6 +91,7 @@ import OptOutRequestsPage from "../components/staff-dashboard/OptOutRequestsPage
 import SentNotificationsPanel from "../components/staff-dashboard/SentNotificationsPanel.jsx";
 import { applyLoanPaymentEvent, useDashboardEvents } from "../features/realtime/dashboardEvents.js";
 import StaffGlobalSearchResults from "../components/staff-dashboard/StaffGlobalSearchResults.jsx";
+import NationalIdVerificationCard from "../components/staff-dashboard/NationalIdVerificationCard.jsx";
 
 function filterRows(rows, search, keys) {
   const term = search.trim().toLowerCase();
@@ -130,6 +135,7 @@ export default function AdminDashboard() {
   let section = "home";
   if (path.includes("/financial-records")) section = "financial-records";
   else if (path.includes("/members")) section = "members";
+  else if (path.includes("/users")) section = "users";
   else if (path.includes("/loans")) section = "loans";
   else if (path.includes("/transactions")) section = "transactions";
   else if (path.includes("/dividends")) section = "dividends";
@@ -283,6 +289,8 @@ export default function AdminDashboard() {
             onRefresh={() => loadData({ showLoading: false })}
           />
         );
+      case "users":
+        return <StaffUserManagement accessToken={accessToken} users={data.users} onRefresh={() => loadData({ showLoading: false })} />;
       case "loans":
         return (
           <div className="space-y-6">
@@ -1740,7 +1748,7 @@ function AdminAuditLogs({ data, summary = {}, embedded = false }) {
   const logs = data || [];
   const filtered = logs.filter((log) => {
     const term = filters.search.trim().toLowerCase();
-    const searchable = [log.actorName, log.staffId, log.memberNumber, log.memberName, log.targetId, log.target, log.event].join(" ").toLowerCase();
+    const searchable = [log.actorName, log.staffId, log.memberNumber, log.memberName, log.targetId, log.target, log.targetName, log.targetEmail, log.targetRole, log.event].join(" ").toLowerCase();
     const time = new Date(log.timestamp).getTime();
     return (!term || searchable.includes(term))
       && (filters.category === "ALL" || log.category === filters.category)
@@ -1927,6 +1935,55 @@ function AdminReportsPage({ data }) {
 // ============================================================
 // MODULE 6: ADMIN PROFILE SELF-MANAGEMENT
 // ============================================================
+function StaffUserManagement({ accessToken, users = [], onRefresh }) {
+  const [form, setForm] = useState({ name: "", email: "", phone: "", nationalId: "", role: "ADMIN", password: "" });
+  const [state, setState] = useState({ busy: false, message: "", error: "" });
+  const [showPassword, setShowPassword] = useState(false);
+  const [verifyingId, setVerifyingId] = useState(false);
+  const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+  async function submit(event) {
+    event.preventDefault();
+    setState({ busy: true, message: "", error: "" });
+    try {
+      const result = await createStaffUser({ ...form, password: form.password || undefined }, accessToken);
+      setState({ busy: false, message: `Created ${result.user.name || result.user.email}. Temporary password: ${result.temporaryPassword}`, error: "" });
+      setForm({ name: "", email: "", phone: "", nationalId: "", role: "ADMIN", password: "" });
+      onRefresh();
+    } catch (error) {
+      setState({ busy: false, message: "", error: error.message });
+    }
+  }
+  async function verifyNationalId() {
+    if (!form.nationalId.trim()) return setState({ busy: false, message: "", error: "Enter a National ID first." });
+    setVerifyingId(true); setState({ busy: false, message: "", error: "" });
+    try {
+      const result = await verifyStaffNationalId(form.nationalId.trim(), accessToken);
+      setForm((current) => ({ ...current, nationalId: result.nationalId || current.nationalId, name: result.name || current.name }));
+      setState({ busy: false, message: `National ID verified${result.name ? ` — ${result.name}` : ""}.`, error: "" });
+    } catch (error) { setState({ busy: false, message: "", error: error.message }); }
+    finally { setVerifyingId(false); }
+  }
+  const staffUsers = users.filter((item) => ["ADMIN", "FINANCE", "SECRETARY"].includes(String(item.role || "").toUpperCase()));
+  return <div className="space-y-6">
+    <DashboardHero title="User Management" subtitle="Create staff accounts and assign their access role." icon={UsersRound} />
+    {state.message && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">{state.message}</div>}
+    {state.error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{state.error}</div>}
+    <form onSubmit={submit} className="grid max-w-2xl gap-4 rounded-xl border bg-white p-6 shadow-sm">
+      <h2 className="text-lg font-bold">Add User</h2>
+      <p className="text-sm text-slate-500">The user signs in with these credentials and must change a temporary password on first login.</p>
+      <label className="text-sm font-semibold">National ID <span className="font-normal text-slate-500">(optional)</span><div className="mt-1 flex gap-2"><input inputMode="numeric" maxLength={30} value={form.nationalId} onChange={update('nationalId')} className="w-full rounded-lg border px-3 py-2.5 font-normal" /><button type="button" disabled={verifyingId || !form.nationalId.trim()} onClick={verifyNationalId} className="shrink-0 rounded-lg border px-3 text-sm font-semibold disabled:opacity-50">{verifyingId ? "Verifying…" : "Verify IPRS"}</button></div><span className="mt-1 block text-xs font-normal text-slate-500">Leave blank to enter the user’s name manually. If provided, verify it to auto-fill the official name.</span></label>
+      {[['Full name', 'name', 'text'], ['Email', 'email', 'email'], ['Phone', 'phone', 'tel']].map(([label, field, type]) => <label key={field} className="text-sm font-semibold">{label}<input required={field !== 'phone'} type={type} value={form[field]} onChange={update(field)} className="mt-1 w-full rounded-lg border px-3 py-2.5 font-normal" /></label>)}
+      <label className="text-sm font-semibold">Role<select value={form.role} onChange={update('role')} className="mt-1 w-full rounded-lg border px-3 py-2.5 font-normal"><option value="ADMIN">Admin</option><option value="FINANCE">Finance</option><option value="SECRETARY">Secretary</option></select></label>
+      <label className="text-sm font-semibold">Password <span className="font-normal text-slate-500">(optional; generated if blank)</span><span className="relative mt-1 block"><input minLength={8} type={showPassword ? "text" : "password"} value={form.password} onChange={update('password')} className="w-full rounded-lg border px-3 py-2.5 pr-11 font-normal" /><button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
+      <button disabled={state.busy} className="rounded-lg bg-slate-950 px-4 py-3 font-semibold text-white disabled:opacity-50">{state.busy ? "Creating…" : "Create user"}</button>
+    </form>
+    <section className="overflow-x-auto rounded-xl border bg-white p-6 shadow-sm">
+      <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Created staff users</h2><p className="text-sm text-slate-500">Accounts added by Superadmin and their current access details.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{staffUsers.length} users</span></div>
+      <table className="min-w-full text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">National ID</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Created</th></tr></thead><tbody>{staffUsers.map((item) => <tr key={item.id} className="border-b last:border-0"><td className="px-3 py-3 font-semibold">{item.name || [item.firstName, item.lastName].filter(Boolean).join(" ") || "—"}</td><td className="px-3 py-3">{item.email || "—"}</td><td className="px-3 py-3">{item.phone || "—"}</td><td className="px-3 py-3">{item.nationalId || "Not provided"}</td><td className="px-3 py-3"><StatusBadge status={item.role} /></td><td className="px-3 py-3"><StatusBadge status={item.isVerified ? "VERIFIED" : "PENDING"} /></td><td className="px-3 py-3 whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-KE") : "—"}</td></tr>)}{!staffUsers.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">No created staff users found.</td></tr>}</tbody></table>
+    </section>
+  </div>;
+}
+
 function AdminProfileSettings({ user, accessToken }) {
   const [form, setForm] = useState({
     name: user?.name || "",
@@ -2026,6 +2083,7 @@ function AdminProfileSettings({ user, accessToken }) {
 
   return (
     <div className="max-w-6xl space-y-6">
+      <NationalIdVerificationCard user={user} accessToken={accessToken} />
       <SectionHeader
         eyebrow="Profile Settings"
         title="Admin profile management"

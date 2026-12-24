@@ -251,6 +251,22 @@ export async function changePassword({ currentPassword, newPassword, confirmPass
   }
 }
 
+export async function verifyAndSaveNationalId(nationalId, accessToken) {
+  const res = await apiRequest('/api/users/me/verify-national-id', {
+    method: 'POST', accessToken, body: { nationalId }, cache: false, retry: false,
+  })
+  if (!res.ok) throw new Error(res.json?.message || 'National ID verification failed')
+  return unwrapEnvelopeData(res.json)
+}
+
+export async function updateCurrentUserProfile(data, userId, accessToken) {
+  const res = await apiRequest(`/api/users/${encodeURIComponent(userId)}`, {
+    method: 'PUT', accessToken, body: data, cache: false, retry: false,
+  })
+  if (!res.ok) throw new Error(res.json?.message || 'Failed to update profile')
+  return unwrapEnvelopeData(res.json)
+}
+
 export async function getAuthSessions(accessToken) {
   const res = await apiRequest(AUTH_ENDPOINTS.SESSIONS, {
     method: 'GET',

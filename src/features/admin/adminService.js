@@ -8,6 +8,18 @@ export async function getAllUsers(accessToken) {
   return unwrapEnvelopeData(res.json)
 }
 
+export async function createStaffUser(data, accessToken) {
+  const res = await apiRequest('/api/admin/users', { method: 'POST', accessToken, body: data, cache: false, retry: false })
+  if (!res.ok) throw new Error(res.json?.message || 'Failed to create staff user')
+  return unwrapEnvelopeData(res.json)
+}
+
+export async function verifyStaffNationalId(nationalId, accessToken) {
+  const res = await apiRequest('/api/admin/users/verify-national-id', { method: 'POST', accessToken, body: { nationalId }, cache: false, retry: false })
+  if (!res.ok) throw new Error(res.json?.message || 'National ID verification failed')
+  return unwrapEnvelopeData(res.json)
+}
+
 export async function getUserById(id, accessToken) {
   const res = await apiRequest(`/api/admin/users/${id}`, { method: 'GET', accessToken })
   if (!res.ok) throw new Error(res.json?.message || 'Failed to fetch user')
